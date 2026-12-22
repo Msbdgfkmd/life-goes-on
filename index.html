@@ -1,0 +1,164 @@
+<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Life Goes On • Амьдрал үргэлжилсээр</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#faf5e6;color:#302e2b;display:grid;place-items:center;height:100dvh;font-family:monospace;user-select:none;overflow:hidden}
+main{width:min(100vw,1160px,178vh);position:relative;touch-action:none}canvas{width:100%;display:block;image-rendering:pixelated;cursor:pointer}nav{position:absolute;top:0;left:1%;display:flex}button{color:inherit;background:none;border:none;width:clamp(36px,5vw,55px);aspect-ratio:1;cursor:pointer;padding:9px}svg{fill:currentColor;width:100%;height:100%}button:hover{opacity:.6}
+main{display:none}
+body.ready main{display:block}
+body.ready #practice{display:none}
+#practice{width:min(94vw,820px);text-align:center}
+#field{display:block;position:relative;width:100%;height:145px;overflow:hidden;border-bottom:3px solid;background:transparent;touch-action:manipulation}
+#field:before{content:"";position:absolute;right:-25px;bottom:0;width:24px;height:19px;background:currentColor;clip-path:polygon(0 100%,0 44%,20% 44%,20% 12%,74% 12%,74% 34%,90% 34%,90% 70%,100% 70%,100% 100%);animation:ride 3s linear infinite}
+#field svg{position:absolute;width:75px;height:75px;left:12%;bottom:0;transition:bottom .29s ease-in}
+#field:active svg{bottom:62px;transition:bottom .21s ease-out}
+@keyframes ride{to{right:103%}}
+</style></head><body>
+<section id="practice"><h2>LIFE GOES ON</h2>Амьдрал үргэлжилсээр
+<button id="field" aria-label="Hold to jump"><svg viewBox="0 0 40 40"><path d="M13 5h3V2h3v3h3v3h3v2H10V8h3zM13 11h9v5h-9zM14 17h6v3h4v2H12zM30 17h2v2h4v3h3v5h-6v-2h-2v6h-3v8h-3v-6H13v6h-3v-8H8v-5H6v4H2v-5h3v-2h22z"/></svg></button>
+<p>JUMP PRACTICE · Hold the horse or Space to jump.</p>
+<p>For the scored game, download index.html and open it in a browser outside this preview.</p></section>
+<main><canvas width=400 height=220 aria-label="Life Goes On. Tap or press space to ride and jump."></canvas><nav>
+<button aria-label="Toggle sound" id=sound><svg viewBox="0 0 16 16"><path d="M1 6h3V4h2V2h2v12H6v-2H4v-2H1z"/><path id=waves d="M10 5h2v6h-2zM13 3h2v10h-2z"/></svg></button>
+<button aria-label="Pause or resume" id=pause hidden><svg viewBox="0 0 16 16"><path id=bars d="M4 3h3v10H4zM9 3h3v10H9z"/></svg></button></nav><button id="start" style="position:absolute;bottom:1%;left:50%;transform:translateX(-50%);background:#36312c;color:#fff6de;border:2px solid #fff6de;outline:2px solid #36312c;width:auto;aspect-ratio:auto;white-space:nowrap;font:bold clamp(12px,2vw,20px) monospace;padding:5px 20px">▶ START</button></main>
+<script>
+(()=>{
+const canvas=document.querySelector('canvas'),c=canvas.getContext('2d'),$=id=>document.getElementById(id)
+c.imageSmoothingEnabled=false
+let state='intro',d=0,t=0,y=0,v=0,held=false,objects=[],next=550,score=0,best=0,fall=0,dust=[],muted=false,audio,beat=0
+try{best=+localStorage.steppeBest||0}catch(err){}
+function tone(...args){try{playTone(...args)}catch{audio=null}}
+function playTone(f,len=.08,g=.035,type='square'){
+ if(!audio||muted)return
+ let o=audio.createOscillator(),a=audio.createGain(),s=audio.currentTime
+ o.type=type;o.frequency.value=f;o.frequency.exponentialRampToValueAtTime(f*.7,s+len)
+ a.gain.value=g;a.gain.exponentialRampToValueAtTime(.0001,s+len);o.connect(a);a.connect(audio.destination);o.start();o.stop(s+len)
+}
+function press(){
+ try{if(!audio&&window.AudioContext)audio=new AudioContext()
+ if(audio && audio.state==="suspended")audio.resume().catch(()=>{})}catch{audio=null}
+ if(state==='pause'){toggle();return}
+ if(state!=='run'){
+ fall=0
+ d=y=v=beat=score=0;objects=[];dust=[];next=535;state='run';$('pause').hidden=false;tone(520);return
+ }
+ if(!y&&!v){held=true;v=222;tone(670,.13)}
+}
+function toggle(){
+ if(state==='run'||state==='pause'){state=state==='run'?'pause':'run';held=false
+ $('bars').setAttribute('d',state==='pause'?'M4 2L14 8L4 14Z':'M4 3h3v10H4zM9 3h3v10H9z')}
+}
+$('pause').onclick=toggle
+$('sound').onclick=()=>{$('waves').style.display=(muted=!muted)?'none':'';tone(440)}
+$('start').onclick=()=>{canvas.focus();press();draw()}
+canvas.tabIndex=0
+canvas.style.outline='none'
+canvas[window.PointerEvent?"onpointerdown":"onclick"]=e=>{e.preventDefault();canvas.focus();press()}
+window.onpointerup=window.onpointercancel=()=>held=false
+window.onkeydown=e=>{if(['Space','ArrowUp','Escape'].includes(e.code)){e.preventDefault();if(!e.repeat)e.code==='Escape'?toggle():press()}}
+window.onkeyup=e=>{if(e.code==='Space'||e.code==='ArrowUp')held=false}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='run')toggle()})
+function puff(){for(let i=0;i<6;i++)dust.push({x:49+Math.random()*13,h:0,v:10+Math.random()*35})}
+function update(dt){
+ if(state==='pause')return
+ t+=dt;fall=Math.max(0,fall-dt)
+ if(state!=='run')return
+ let speed=Math.min(238,119+d/150),dx=speed*dt
+ d+=dx;let n=Math.floor(d/10);if(n!==score&&n%100===0)tone(1060,.24);score=n
+ if(v||y){v-=(held&&v>0?475:675)*dt;y+=v*dt;if(y<=0){v=y=0;puff();tone(104,.12,.08,'triangle')}}
+ else if((beat-=dx)<=0){beat=23;tone(130,.09,.07,'triangle');puff()}
+ dust=dust.filter(p=>{p.x-=dx*.5;p.h+=p.v*dt;p.v-=160*dt;return p.h>=0})
+ if(next-d<420){
+ let i=Math.floor(Math.random()*Math.min(7,1+Math.floor(score/35)))
+ objects.push({x:next,i,w:[13,17,20,16,21,25,24][i],h:[10,16,18,14,9,11,2][i]})
+ next+=Math.max(155,1.14*speed)+Math.random()*110
+ }
+ objects=objects.filter(o=>o.x-d>-40)
+ for(let o of objects){let x=o.x-d
+ if(x<70&&x+o.w>53&&y<o.h-1){
+ state='over';fall=.42;$('pause').hidden=true;tone(180,.42,.065,'sawtooth');best=Math.max(score,best);try{localStorage.steppeBest=best}catch(err){}break}}
+}
+// Pixel drawing and lettering
+let ink,paper
+function r(x,y,w=1,h=1,k=ink){c.fillStyle=k;c.fillRect(Math.round(x),Math.round(y),w,h)}
+function line(x,y,X,Y,k=ink){let n=Math.max(1,Math.abs(X-x),Math.abs(Y-y));for(let i=0;i<=n;i++)r(x+(X-x)*i/n,y+(Y-y)*i/n,1,1,k)}
+function stamp(s,x,y){s.split('/').forEach((row,j)=>[...row].forEach((a,i)=>{if(a!=='.')r(x+i,y+j,1,1,a==='o'?paper:ink)}))}
+const letters={L:'8888f',I:'72227',F:'f8e88',E:'f8e8f',G:'78b97',O:'69996',S:'7861e',N:'9db99',P:'e9e88',A:'69f99',U:'99996',D:'e999e',' ':'00000','.':'00002'}
+function title(s,z){let x=200-(s.length*5-1)*z/2;for(let ch of s){[...letters[ch]].forEach((a,j)=>{for(let i=0;i<4;i++)if(parseInt(a,16)&8>>i)r(x+i*z,43+j*z,z,z)});x+=5*z}}
+function label(s,h,size=8,align='center',x=200){c.fillStyle=ink;c.font='bold '+size+'px monospace';c.textAlign=align;c.fillText(s,x,h)}
+function wrap(x,w){return ((x%w)+w)%w}
+function ger(x,b){
+ r(x,b-10,39,11);r(x+1,b-9,37,9,paper)
+ for(let i=0;i<8;i++){r(x+2*i,b-10-i,39-4*i);r(x+2*i+2,b-10-i,35-4*i,1,paper)}
+ r(x+14,b-18,11,2);r(x+23,b-23,2,6);r(x,b-7,39);r(x,b-2,39);r(x+15,b-10,9,11);r(x+17,b-9,5,8,paper);stamp('.#./#o#/.#.',x+18,b-7)
+}
+function terrain(){
+ c.globalAlpha=.33
+ for(let i=0;i<400;i+=2){let u=i+d*.045,h=Math.round(120+9*Math.sin(u*.031)+4*Math.sin(u*.076)+2*Math.sin(u*.14))
+ r(i,h,2,2);if(Math.sin(u*.031)<-.6)r(i,h+3,2,Math.floor(2+2*Math.sin(u*.3)))
+ let b=Math.round(132+5*Math.sin(u*.049+i*.009));r(i,b,2)}
+ c.globalAlpha=.67
+ for(let i=0;i<5;i++){let x=wrap(i*103-t*3-d*.065,515)-50,b=[35,92,19,96,32][i];r(x,b,35);r(x+6,b-2,22);r(x+13,b-4,10)}
+ let a=wrap(330-d*.15,640)-50;ger(a,144);ger(a+46,147)
+ let q=wrap(193-d*.15,640)-50
+ for(let j=0;j<4;j++)stamp('..####..##/.######.##/#########/.######./..#..#../..#..#..',q+j*14,139+j%2*4)
+ let p=wrap(512-d*.15,640)-50
+ r(p,119,1,26);line(p-6,123,p+3,144);line(p+5,126,p-2,145);stamp('######/..#####/.....###',p,120)
+ for(let j=0;j<5;j++)r(p-3-2*j,136+2*j,7+4*j,2)
+ for(let i=0;i<3;i++){let x=wrap(60+i*13+t*6,430)-10,b=100+i%2*6;line(x-4,b,x,b+2);line(x,b+2,x+4,b)}
+ c.globalAlpha=1;r(0,166,400,2)
+ for(let i=0;i<36;i++){let x=wrap(i*71-d,427)-9;r(x,171+(i*17)%12,1+i%6);if(i%5===0)stamp('...#./.#.#./..###',x,163)}
+}
+function horse(){
+ let run=state==='run',sit=state==='over',f=run?d/48:t*.26,b=166-y+(sit?Math.round(7*(1-fall/.42)):0)
+ let bob=Math.round(Math.sin(f*6.28)*(run?1.5:.6))
+ c.save();c.translate(60,Math.round(b))
+ for(let i=0;i<4;i++){
+ let x=i<2?-10:7,s=Math.sin(f*6.28+i*2),m=y?4:run?Math.round(s*8):i%2*3-1
+ let h=sit?-7:y?-5:run?-Math.round(Math.max(0,Math.cos(f*6.28+i*2))*6):0
+ line(x,-12+bob,x+m,-5+h);line(x+1,-12+bob,x+m+1,-5+h);line(x+m,-5+h,x+m-2,h);r(x+m-2,h-1,4,2)
+ }
+ c.translate(0,bob)
+ for(let i=0;i<12;i++)r(-13-i,-18+Math.round(i*.55+Math.sin(i*.42-f*6)*2),2,4-i%2)
+ stamp('........................#..#.../......................######.../.....................########../....................######o##../...................###########./..................#############/..................########oo###/..#######################..###./.#######################......./#######################......../#######################......../.#####################........./..###################........../....###############............',-15,-23)
+ stamp('.......##....../......####...../.....######..../....########.../...##########../..############./....##oooo#..../....##oo#o##.../....##oooo#..../.....#####...../....#####....../...###o###...../..####oo###..../.######oo####../..oooooo#..####/..#######....../.##########..../########o###.../ooooooooo###o../o##o##o#o###o../o#######o####../ooooooooooooo..',-9,-40)
+ line(5,-26,14,-18,paper)
+ c.restore()
+}
+function obstacle(o){
+ let x=o.x-d,w=o.w,h=o.h
+ function rock(x,w,h){for(let j=0;j<h;j++){let m=Math.floor((h-j)**2/h*.32);r(x+m,166-h+j,w-2*m)}r(x+4,168-h,4,1,paper);r(x+3,169-h,1,2,paper)}
+ if(o.i<2)rock(x,w,h)
+ if(o.i===2){for(let j of [2,15])r(x+j,148,3,18);r(x,151,20,3);r(x,159,20,3)}
+ if(o.i===3)for(let j=0;j<8;j++){let b=154+Math.round(Math.sin(j*5)*2);r(x+j*2,b,2,166-b);r(x+j*2,b+3,1,2,paper)}
+ if(o.i===4){r(x,162,21,4);line(x+4,163,x+10,157);line(x+5,163,x+11,157);r(x+14,159,2,5)}
+ if(o.i===5){rock(x,12,11);rock(x+13,12,7)}
+ if(o.i===6){r(x,165,w,6,paper);for(let i=0;i<w;i++)r(x+i,166+Math.round(Math.sin(i)),1,2);r(x+4,170,8);r(x+15,171,6)}
+}
+function draw(){
+ canvas.dataset.mode=state;canvas.dataset.score=score;canvas.dataset.height=Math.round(y);
+ $('start').hidden=state==='run'
+ const msg=state==='pause'?'▶ RESUME':state==='over'?'↻ RESTART':'▶ START'
+ if($('start').textContent!==msg)$('start').textContent=msg
+ 
+
+ let phase=d/1750%4,night=phase>=2&&phase<3
+ paper=night?'#292937':phase>=1?'#f4dfbd':'#faf5e6';ink=night?'#faf5e6':'#302e2b'
+ document.body.style.background=paper;document.body.style.color=ink;r(0,0,400,220,paper)
+ let b=phase<1?52:phase<2?52+(phase-1)*48:phase<3?52:100-(phase-3)*48
+ if(night)for(let i=0;i<38;i++)r(i*137%400,25+i*41%77)
+ for(let j=-11;j<=11;j++){let w=Math.round(Math.sqrt(121-j*j));r(357-w,b+j,w*2+1);if(night)r(362-w,b+j,w*2+1,1,paper)}
+ if(state==='run'&&score<45)label('SPACE / TAP TO JUMP',201)
+ terrain();objects.forEach(obstacle);for(let p of dust)r(p.x,165-p.h,2);horse()
+ let fmt=n=>String(n).padStart(5,'0')
+ label('HI '+fmt(best)+'   '+fmt(score),17,10,'right',390)
+ if(state!=='run'){
+ title(state==='pause'?'PAUSED':state==='over'?'LIFE GOES ON.':'LIFE GOES ON',4)
+ label(state==='pause'?'Tap to resume':'Амьдрал үргэлжилсээр',81,11)
+ if(state==='over')stamp('..####../.#....#./###....#/..#....#/......#./..####..',196,91)
+ 
+ }
+}
+const schedule=window.requestAnimationFrame?fn=>window.requestAnimationFrame(fn):fn=>setTimeout(()=>fn(Date.now()),16)
+let last=0
+function frame(ms){let dt=Math.min(.05,(ms-last)/1000);last=ms;while(dt>0){let step=Math.min(dt,1/120);update(step);dt-=step}draw();schedule(frame)}
+draw();document.body.classList.add('ready');schedule(frame);
+})();</script></body></html>
